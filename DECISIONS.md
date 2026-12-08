@@ -41,8 +41,11 @@ One concrete example. Every real session has one.
 
 ## What would you do differently with a week?
 
-- Page people in the API (the grid virtualizes rows, but the payload still holds everyone)
-- A team filter
-- Make long ranges cheaper: expand each overlapping assignment into its own weeks instead of joining every week against every earlier assignment, or keep a weekly rollup table
-- Capacity history (dated weekly_hours), plus time off and holidays
-- A drill-down showing which assignments make up a cell
+In order of value:
+
+- **Playwright end-to-end tests.** Unit and component tests cover the rules and the UI pieces, and the API is tested against the real database, but nothing drives the real stack: pick a range, edit hours, see every week change, watch a failed save. That is the flow most likely to break and the cheapest to protect.
+- **Capacity history.** Today one edit to weekly hours rewrites every past week too. For a manager that means old reports quietly change, which is a real bug, not a missing feature. Dated weekly_hours (valid from) plus time off and holidays.
+- **Move filtering and paging to the API, at Toggl scale.** With 500 people the whole range is about 300 KB and filtering in the browser is instant, so I kept it client side on purpose; doing it server side here would add API surface and tests for no visible gain. With thousands of people per organisation the payload, not the render, becomes the cost: page people, filter by status and hours in SQL, and keep the same response shape.
+- **Make long ranges cheap.** The query joins every week against every earlier assignment. Expanding each overlapping assignment into its own weeks, or a weekly rollup table updated on write, keeps two-year reports flat as data grows.
+- **More precise cache updates.** A save invalidates every cached range. Simple and always correct here, but on a team overview page where the same person appears in several views I would invalidate by person and range instead.
+- **Small additions:** a team filter once teams exist, and a drill-down showing which assignments make up a cell.
