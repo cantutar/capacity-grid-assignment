@@ -49,4 +49,5 @@ In order of value:
 - **Move filtering and paging to the API, at Toggl scale.** With 500 people the whole range is about 300 KB and filtering in the browser is instant, so I kept it client side on purpose; doing it server side here would add API surface and tests for no visible gain. With thousands of people per organisation the payload, not the render, becomes the cost: page people, filter by status and hours in SQL, and keep the same response shape.
 - **Make long ranges cheap.** The query joins every week against every earlier assignment. Expanding each overlapping assignment into its own weeks, or a weekly rollup table updated on write, keeps two-year reports flat as data grows.
 - **More precise cache updates.** A save invalidates every cached range. Simple and always correct here, but on a team overview page where the same person appears in several views I would invalidate by person and range instead.
-- **Small additions:** a team filter once teams exist, and a drill-down showing which assignments make up a cell.
+- **Richer filtering and display controls:** a team filter once teams exist, show or hide columns (for example weekly hours, or past weeks), filter by a single week instead of the whole range, and keep filters in the URL so a manager can share a view.
+- **A drill-down** showing which assignments make up a cell.
