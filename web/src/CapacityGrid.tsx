@@ -156,6 +156,8 @@ const matchesStatus: FilterFn<PersonCapacity> = (row, columnId, filter: StatusFi
   return true
 }
 
+const hiddenColumns = { status: false }
+
 // Week columns sort by hours over capacity, so the most over-committed people
 // come first when sorted descending.
 function weekColumns(weeks: string[]): ColumnDef<PersonCapacity>[] {
@@ -181,11 +183,16 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
     () => [...new Set(data.people.map((p) => p.weeklyHours))].sort((a, b) => b - a),
     [data.people],
   )
-  const columnFilters: ColumnFiltersState = [
-    ...(search ? [{ id: 'name', value: search }] : []),
-    ...(status !== 'all' ? [{ id: 'status', value: status }] : []),
-    ...(hours !== null ? [{ id: 'weeklyHours', value: hours }] : []),
-  ]
+  // Memoized so TanStack sees a stable filter state; a new array every render
+  // makes it recompute the filtered rows on each render.
+  const columnFilters = useMemo<ColumnFiltersState>(
+    () => [
+      ...(search ? [{ id: 'name', value: search }] : []),
+      ...(status !== 'all' ? [{ id: 'status', value: status }] : []),
+      ...(hours !== null ? [{ id: 'weeklyHours', value: hours }] : []),
+    ],
+    [search, status, hours],
+  )
   const filtered = columnFilters.length > 0
   const resetFilters = () => {
     setSearch('')
@@ -217,7 +224,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   const table = useReactTable({
     data: data.people,
     columns,
-    state: { sorting, columnFilters, columnVisibility: { status: false } },
+    state: { sorting, columnFilters, columnVisibility: hiddenColumns },
     onSortingChange: setSorting,
     getRowId: (p) => String(p.id),
     getCoreRowModel: getCoreRowModel(),

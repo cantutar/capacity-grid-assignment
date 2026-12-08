@@ -29,3 +29,19 @@ export function today(): string {
 export function formatWeek(monday: string): string {
   return parse(monday).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
+
+// The date picker works in local Dates at midnight; these convert at that
+// boundary using local getters, so the picked day never shifts.
+export function fromLocalDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function toLocalDate(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export function formatDay(date: string): string {
+  return parse(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+}
