@@ -1,13 +1,75 @@
 package main
 
-import "net/http"
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
 
-// handleUpdatePerson serves PATCH /api/people/{id}
-//
-// It should update the person's weekly hours. What it returns is yours to
-// design — the grid is the consumer, and it has state to keep honest.
-//
-// TODO: implement.
+	"github.com/jackc/pgx/v5"
+)
+
+// maxWeeklyHours is the number of hours in a week: anything above it is a typo.
+const maxWeeklyHours = 168
+
+type updatePersonRequest struct {
+	WeeklyHours *float64 `json:"weeklyHours"`
+}
+
+type person struct {
+	ID          int     `json:"id"`
+	Name        string  `json:"name"`
+	WeeklyHours float64 `json:"weeklyHours"`
+}
+
+// handleUpdatePerson serves PATCH /api/people/{id} with {"weeklyHours": n}
+// and returns the updated person.
 func (s *server) handleUpdatePerson(w http.ResponseWriter, r *http.Request) {
-	http.Error(w, "not implemented", http.StatusNotImplemented)
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "id must be a positive integer")
+		return
+	}
+
+	var req updatePersonRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "body must be JSON like {\"weeklyHours\": 32}")
+		return
+	}
+	if msg := validateWeeklyHours(req.WeeklyHours); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+
+	var p person
+	err = s.db.QueryRow(r.Context(),
+		`UPDATE people SET weekly_hours = $2 WHERE id = $1
+		 RETURNING id, name, weekly_hours::float8`,
+		id, *req.WeeklyHours,
+	).Scan(&p.ID, &p.Name, &p.WeeklyHours)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "person not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save weekly hours")
+		logError("update person", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func validateWeeklyHours(h *float64) string {
+	switch {
+	case h == nil:
+		return "weeklyHours is required"
+	case *h < 0:
+		return "weeklyHours must not be negative"
+	case *h > maxWeeklyHours:
+		return "weeklyHours must not exceed 168"
+	default:
+		return ""
+	}
 }
