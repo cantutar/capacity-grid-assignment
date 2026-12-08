@@ -7,19 +7,22 @@ import {
   useReactTable,
   type Column,
   type ColumnDef,
+  type ColumnFiltersState,
+  type FilterFn,
   type SortingState,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertCircleIcon, ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon } from 'lucide-react'
+import { AlertCircleIcon, ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon, XIcon } from 'lucide-react'
 import type { CapacityResponse, PersonCapacity } from './api'
 import { useCapacity, useUpdateWeeklyHours } from './useCapacity'
-import { isOverAllocated, loadLevel, loadStyles, utilization, type Load } from './load'
+import { isOverAllocated, loadLevel, loadStyles, utilization } from './load'
 import { formatWeek } from './weeks'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
@@ -112,16 +115,46 @@ function Summary({ data }: { data: CapacityResponse }) {
   )
 }
 
-const legend: { level: Load; label: string }[] = [
-  { level: 'over', label: 'Over capacity' },
-  { level: 'full', label: '90% or more' },
-  { level: 'ok', label: 'Under 90%' },
-  { level: 'empty', label: 'Nothing allocated' },
-]
+// The dots on the status filter buttons double as the colour legend.
+const statusDot: Record<Exclude<StatusFilter, 'all'>, string> = {
+  over: 'bg-destructive',
+  full: 'bg-amber-500',
+  unallocated: 'bg-muted-foreground/40',
+}
 
 // Rows are virtualized: production rosters run to thousands of people, and a
 // full two-year range is over 100 columns, so only the visible rows render.
 const ROW_HEIGHT = 41
+
+type StatusFilter = 'all' | 'over' | 'full' | 'unallocated'
+
+const statusFilters: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'over', label: 'Over capacity' },
+  { value: 'full', label: '90% or more' },
+  { value: 'unallocated', label: 'Nothing allocated' },
+]
+
+// The hidden status column summarises a person across the loaded weeks, so the
+// status filter is an ordinary TanStack column filter.
+type RangeStatus = { anyOver: boolean; anyFull: boolean; none: boolean }
+
+function rangeStatus(p: PersonCapacity): RangeStatus {
+  const levels = p.allocated.map((a, i) => loadLevel(a, p.capacity[i]))
+  return {
+    anyOver: levels.includes('over'),
+    anyFull: levels.some((l) => l === 'over' || l === 'full'),
+    none: levels.every((l) => l === 'empty'),
+  }
+}
+
+const matchesStatus: FilterFn<PersonCapacity> = (row, columnId, filter: StatusFilter) => {
+  const s = row.getValue<RangeStatus>(columnId)
+  if (filter === 'over') return s.anyOver
+  if (filter === 'full') return s.anyFull
+  if (filter === 'unallocated') return s.none
+  return true
+}
 
 // Week columns sort by hours over capacity, so the most over-committed people
 // come first when sorted descending.
@@ -141,15 +174,35 @@ function weekColumns(weeks: string[]): ColumnDef<PersonCapacity>[] {
 function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [search, setSearch] = useState('')
+  const [status, setStatus] = useState<StatusFilter>('all')
+  const [hours, setHours] = useState<number | null>(null)
+
+  const hourOptions = useMemo(
+    () => [...new Set(data.people.map((p) => p.weeklyHours))].sort((a, b) => b - a),
+    [data.people],
+  )
+  const columnFilters: ColumnFiltersState = [
+    ...(search ? [{ id: 'name', value: search }] : []),
+    ...(status !== 'all' ? [{ id: 'status', value: status }] : []),
+    ...(hours !== null ? [{ id: 'weeklyHours', value: hours }] : []),
+  ]
+  const filtered = columnFilters.length > 0
+  const resetFilters = () => {
+    setSearch('')
+    setStatus('all')
+    setHours(null)
+  }
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const columns = useMemo<ColumnDef<PersonCapacity>[]>(
     () => [
       { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString' },
+      { id: 'status', accessorFn: rangeStatus, filterFn: matchesStatus, enableSorting: false },
       {
         id: 'weeklyHours',
         accessorKey: 'weeklyHours',
         header: 'Weekly hours',
+        filterFn: 'equals',
         cell: ({ row }) => (
           <TableCell className={bodyCell}>
             <WeeklyHoursEditor person={row.original} />
@@ -164,7 +217,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   const table = useReactTable({
     data: data.people,
     columns,
-    state: { sorting, columnFilters: search ? [{ id: 'name', value: search }] : [] },
+    state: { sorting, columnFilters, columnVisibility: { status: false } },
     onSortingChange: setSorting,
     getRowId: (p) => String(p.id),
     getCoreRowModel: getCoreRowModel(),
@@ -185,8 +238,8 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-72">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -197,18 +250,45 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
             className="pl-8"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            {rows.length.toLocaleString()} of {data.people.length.toLocaleString()} people
-          </span>
-          <ul className="flex flex-wrap gap-1.5">
-            {legend.map(({ level, label }) => (
-              <li key={level} className={cn('rounded-md border px-2 py-0.5 text-foreground', loadStyles[level])}>
-                {label}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          aria-label="Filter by load in the selected weeks"
+          value={[status]}
+          onValueChange={(v) => setStatus((v[0] as StatusFilter | undefined) ?? 'all')}
+        >
+          {statusFilters.map((f) => (
+            <ToggleGroupItem key={f.value} value={f.value}>
+              {f.value !== 'all' && <span aria-hidden className={cn('size-2 rounded-full', statusDot[f.value])} />}
+              {f.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          spacing={0}
+          aria-label="Filter by weekly hours"
+          value={[hours === null ? 'all' : String(hours)]}
+          onValueChange={(v) => setHours(v[0] === undefined || v[0] === 'all' ? null : Number(v[0]))}
+        >
+          <ToggleGroupItem value="all">Any hours</ToggleGroupItem>
+          {hourOptions.map((h) => (
+            <ToggleGroupItem key={h} value={String(h)}>
+              {formatHours(h)}h
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        {filtered && (
+          <Button variant="ghost" size="sm" onClick={resetFilters}>
+            <XIcon data-icon="inline-start" />
+            Reset
+          </Button>
+        )}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {rows.length.toLocaleString()} of {data.people.length.toLocaleString()} people
+        </span>
       </div>
       <div
         ref={scrollRef}
