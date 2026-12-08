@@ -2,11 +2,8 @@ package main
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestParseWeekRange(t *testing.T) {
@@ -27,6 +24,15 @@ func TestParseWeekRange(t *testing.T) {
 		{name: "missing from", from: "", to: "2026-01-09", wantErr: true},
 		{name: "bad to", from: "2026-01-09", to: "09/01/2026", wantErr: true},
 		{name: "year that would format past YYYY", from: "9999-12-20", to: "9999-12-31", wantErr: true},
+		{name: "exactly the week cap", from: "2025-01-06", to: "2027-01-17", wantFrom: "2025-01-06", wantTo: "2027-01-17"},
+		{name: "one week over the cap", from: "2025-01-06", to: "2027-01-18", wantErr: true},
+		{name: "first allowed year", from: "1900-01-03", to: "1900-01-03", wantFrom: "1900-01-01", wantTo: "1900-01-07"},
+		{name: "last allowed year widens into the next", from: "2200-12-31", to: "2200-12-31", wantFrom: "2200-12-29", wantTo: "2201-01-04"},
+		{name: "from before the first allowed year", from: "1899-12-31", to: "1900-01-02", wantErr: true},
+		{name: "to after the last allowed year", from: "2200-12-31", to: "2201-01-01", wantErr: true},
+		{name: "unpadded month and day", from: "2026-1-5", to: "2026-01-09", wantErr: true},
+		{name: "impossible day", from: "2026-02-30", to: "2026-03-09", wantErr: true},
+		{name: "timestamp instead of date", from: "2026-01-05T00:00:00Z", to: "2026-01-09", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,16 +61,8 @@ func TestParseWeekRange(t *testing.T) {
 // by hand from those rows. It needs the seeded database, so it is skipped
 // unless TEST_DATABASE_URL is set (see .notes/worklog.md for the command).
 func TestLoadCapacityAgainstSeed(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set")
-	}
+	db := seededDB(t)
 	ctx := context.Background()
-	db, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 
 	rng, err := parseWeekRange("2025-12-29", "2026-01-16")
 	if err != nil {
