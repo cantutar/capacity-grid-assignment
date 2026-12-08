@@ -17,6 +17,7 @@ and why?
 - **Scale.** Allocation is summed in SQL per person per week (overlap join plus a weekday count), with no per-day expansion. Requests are capped at about two years (106 weeks).
 - **Filters live in the client.** Name, weekly hours and load status ("over", "90% or more", "nothing allocated" in the loaded weeks) filter the 500 loaded rows with TanStack Table. Fine at this size; with thousands of people they belong in the API next to paging.
 - **Date range.** The picker selects whole weeks (first click, then last), because the API answers in weeks anyway.
+- **Phones and dark mode.** Managers check this on the go too: below 640px the page scrolls, the grid keeps a pinned, narrower name column, the filters scroll sideways instead of widening the page, and the picker shows one month. Dark mode follows the OS unless toggled. Next on mobile: a more compact header and date controls.
 
 ## What did you notice that looked wrong?
 
