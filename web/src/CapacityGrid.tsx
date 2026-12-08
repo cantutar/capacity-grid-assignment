@@ -24,6 +24,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
@@ -184,8 +185,13 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   const [status, setStatus] = useState<StatusFilter>('all')
   const [hours, setHours] = useState<number | null>(null)
 
-  const hourOptions = useMemo(
-    () => [...new Set(data.people.map((p) => p.weeklyHours))].sort((a, b) => b - a),
+  const hourItems = useMemo(
+    () => [
+      { value: 'all', label: 'Any hours' },
+      ...[...new Set(data.people.map((p) => p.weeklyHours))]
+        .sort((a, b) => b - a)
+        .map((h) => ({ value: String(h), label: `${formatHours(h)}h a week` })),
+    ],
     [data.people],
   )
   // Memoized so TanStack sees a stable filter state; a new array every render
@@ -281,21 +287,24 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={0}
-          aria-label="Filter by weekly hours"
-          value={[hours === null ? 'all' : String(hours)]}
-          onValueChange={(v) => setHours(v[0] === undefined || v[0] === 'all' ? null : Number(v[0]))}
+        <Select
+          items={hourItems}
+          value={hours === null ? 'all' : String(hours)}
+          onValueChange={(v) => setHours(v === null || v === 'all' ? null : Number(v))}
         >
-          <ToggleGroupItem value="all">Any hours</ToggleGroupItem>
-          {hourOptions.map((h) => (
-            <ToggleGroupItem key={h} value={String(h)}>
-              {formatHours(h)}h
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          <SelectTrigger size="sm" aria-label="Filter by weekly hours" className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {hourItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
         {filtered && (
           <Button variant="ghost" size="sm" onClick={resetFilters}>
             <XIcon data-icon="inline-start" />

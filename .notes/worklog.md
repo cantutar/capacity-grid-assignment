@@ -84,3 +84,4 @@ left unfinished. Append as you go; a line or two per entry is right.
 
 - Dark mode uses the shadcn theme's `.dark` variables: a toggle in the header, the saved choice in localStorage, otherwise the OS setting. Cell colours were already alpha tints of theme tokens, so they needed no dark variants. `color-scheme: dark` so scrollbars follow.
 - Below the lg breakpoint the page scrolls normally and the grid gets a fixed 70dvh box; on large screens it still fills the viewport. The picker shows one month under 640px. Checked at 500px wide: no horizontal page overflow, the name column stays pinned while the grid scrolls sideways.
+- Weekly hours filter moved from a toggle group to a shadcn Select: the options come from the data and their number varies, which a row of toggles handles poorly. The CLI again generated select.tsx with `import { cn } from "cn"`; fixed to "@/lib/utils".
