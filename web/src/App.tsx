@@ -12,6 +12,11 @@ function weeksFrom(monday: string, weeks: number): Range {
   return { from: monday, to: addDays(monday, weeks * 7 - 1) }
 }
 
+// Moving from past to keeps the range valid by making it a single week.
+function withFrom(r: Range, from: string): Range {
+  return { from, to: from > r.to ? addDays(from, 6) : r.to }
+}
+
 export function App() {
   const [range, setRange] = useState<Range>(weeksFrom(INITIAL_FROM, INITIAL_WEEKS))
 
@@ -36,7 +41,7 @@ export function App() {
           <input
             type="date"
             value={range.from}
-            onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: mondayOf(e.target.value) }))}
+            onChange={(e) => e.target.value && setRange((r) => withFrom(r, mondayOf(e.target.value)))}
           />
         </label>
         <label>
