@@ -30,3 +30,103 @@ td {
   padding: 0.5rem 0.75rem;
   text-align: left;
 }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0 1rem;
+}
+
+.legend {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.legend .cell {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+}
+
+.status.error,
+.error {
+  color: #c62828;
+}
+
+.grid-wrap {
+  overflow: auto;
+  max-height: 75vh;
+  transition: opacity 0.15s;
+}
+
+.grid-wrap.refreshing {
+  opacity: 0.6;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  background: Canvas;
+  z-index: 1;
+}
+
+tbody th {
+  position: sticky;
+  left: 0;
+  background: Canvas;
+  white-space: nowrap;
+  font-weight: normal;
+}
+
+.cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cell.over {
+  background: color-mix(in srgb, #e53935 30%, transparent);
+  font-weight: 600;
+}
+
+.cell.full {
+  background: color-mix(in srgb, #fbc02d 25%, transparent);
+}
+
+.cell.empty {
+  opacity: 0.45;
+}
+
+.hours-button {
+  background: none;
+  border: 1px dashed transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.1rem 0.3rem;
+}
+
+.hours-button:hover,
+.hours-button:focus-visible {
+  border-color: currentColor;
+}
+
+.hours-form {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.hours-form input {
+  width: 5rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
