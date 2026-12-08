@@ -116,7 +116,7 @@ describe('CapacityGrid', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('weeklyHours must not exceed 168')
-    expect((screen.getByRole('spinbutton', { name: /weekly hours for bo lindqvist/i }) as HTMLInputElement).value).toBe('32')
+    expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: /weekly hours for bo lindqvist/i }).value).toBe('32')
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     // The grid keeps the last saved numbers while the save is unresolved.
     expect(within(rowFor('Bo Lindqvist')).getByText('32 / 40')).toBeTruthy()
