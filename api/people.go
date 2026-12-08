@@ -3,11 +3,16 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// maxBodyBytes is far above any valid body; it only stops a client from
+// making the server buffer an arbitrarily large one.
+const maxBodyBytes = 1 << 10
 
 // maxWeeklyHours is the number of hours in a week: anything above it is a typo.
 const maxWeeklyHours = 168
@@ -25,16 +30,18 @@ type person struct {
 // handleUpdatePerson serves PATCH /api/people/{id} with {"weeklyHours": n}
 // and returns the updated person.
 func (s *server) handleUpdatePerson(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
+	// ParseInt with 32 bits matches the serial column, so an id Postgres cannot
+	// hold is a 400 here rather than a 500 from the driver.
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
 	if err != nil || id <= 0 {
 		writeError(w, http.StatusBadRequest, "id must be a positive integer")
 		return
 	}
 
 	var req updatePersonRequest
-	dec := json.NewDecoder(r.Body)
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
+	if err := dec.Decode(&req); err != nil || dec.Decode(&struct{}{}) != io.EOF {
 		writeError(w, http.StatusBadRequest, "body must be JSON like {\"weeklyHours\": 32}")
 		return
 	}

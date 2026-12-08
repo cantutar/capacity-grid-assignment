@@ -26,6 +26,7 @@ func TestParseWeekRange(t *testing.T) {
 		{name: "over the week cap", from: "2024-01-01", to: "2026-12-31", wantErr: true},
 		{name: "missing from", from: "", to: "2026-01-09", wantErr: true},
 		{name: "bad to", from: "2026-01-09", to: "09/01/2026", wantErr: true},
+		{name: "year that would format past YYYY", from: "9999-12-20", to: "9999-12-31", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

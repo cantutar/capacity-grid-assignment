@@ -43,3 +43,9 @@ left unfinished. Append as you go; a line or two per entry is right.
 - Correction to the Frontend notes: the refetch after a save measured ~0.16 s for 4 weeks through the dev proxy (I had written 1/10 s before timing it). The TZ check is a manual run, not part of `npm test`: `docker compose exec -e TZ=America/Los_Angeles web npm test`.
 - package-lock.json had lost its `libc` fields after an `npm i` on the Windows host, which Alpine needs to pick the right native optional packages. Restored the original lock and reinstalled inside the web container.
 - Full seed range in the grid (83 weeks x 500 people, 41,500 cells) renders in ~3.8 s, no errors. Fine for the seed, too slow for thousands of people: row virtualization and paging people on the API are the first things to add.
+
+## UI move to shadcn, and review fixes
+
+- Moved the UI to shadcn (Base UI primitives, nova style) with Tailwind v4. The grid itself stays a plain table styled with Tailwind: the shadcn Table wraps the table in its own overflow container, which breaks the sticky header and first column.
+- An independent review pass (fresh agent, no access to my reasoning) re-derived the numbers with its own per-day query: 0 mismatches. It found input-handling gaps, now fixed: ids over int4 gave 500 (now 400), trailing JSON after the body was accepted and body size was unbounded (now rejected, 1 KiB cap), years like 9999 produced a "to" in year 10000 (dates now limited to 1900 to 2200), and a client cancelling a capacity request (navigating away) was logged as an error with a 500 (now ignored).
+- Left from that review: no server timeouts (http.ListenAndServe as the scaffold had it), and ids like "+5" or "005" parse as 5. Both harmless here; the first matters before production.

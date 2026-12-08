@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -12,6 +13,13 @@ const dateLayout = "2006-01-02"
 // maxWeeks caps one request at roughly two years, the history production keeps.
 // Beyond that the response grows linearly with no use for a single screen.
 const maxWeeks = 106
+
+// minYear and maxYear keep week math away from years that do not format as
+// YYYY-MM-DD (from=9999-12-31 would otherwise return a to in year 10000).
+const (
+	minYear = 1900
+	maxYear = 2200
+)
 
 type capacityResponse struct {
 	From   string           `json:"from"`
@@ -40,6 +48,11 @@ func (s *server) handleCapacity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp, err := s.loadCapacity(r.Context(), rng)
+	if errors.Is(err, context.Canceled) {
+		// The client went away (for example it moved to another week): nobody
+		// is left to answer and it is not a server fault.
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load capacity")
 		logError("load capacity", err)
@@ -70,6 +83,9 @@ func parseWeekRange(fromParam, toParam string) (weekRange, error) {
 	to, err := time.Parse(dateLayout, toParam)
 	if err != nil {
 		return weekRange{}, fmt.Errorf("to must be a date in YYYY-MM-DD format")
+	}
+	if from.Year() < minYear || to.Year() > maxYear {
+		return weekRange{}, fmt.Errorf("dates must be between %d and %d", minYear, maxYear)
 	}
 	if to.Before(from) {
 		return weekRange{}, fmt.Errorf("to must not be before from")
