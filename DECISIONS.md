@@ -26,6 +26,7 @@ it, we want to know you saw it.
 - Names sort by the database collation, so "Fatima Öztürk" comes after "Fatima Yilmaz". Left as is.
 - The full seed range (83 weeks x 500 people) was slow to render as a plain table (~3.8 s), so the grid now virtualizes rows.
 - Every cell was cross-checked against a separate day-by-day query: 41,500 cells, 0 mismatches.
+- On Windows, the Vite dev server inside the web container misses file changes from the bind mount, so hot reload silently serves stale code until the container restarts. I ran the dev server on the host (`npm ci && npm run dev` in web/, API still in Compose) instead of changing the fixed run setup.
 
 ## What did the AI get wrong that you caught?
 
