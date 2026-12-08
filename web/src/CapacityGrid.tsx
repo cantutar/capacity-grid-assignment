@@ -242,7 +242,11 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
+    getItemKey: (i) => rows[i].id,
     overscan: 8,
+    // The TanStack Virtual docs recommend this for jank on rapid scrolling:
+    // scroll updates render in React's normal batching instead of flushSync.
+    useFlushSync: false,
   })
   const items = virtualizer.getVirtualItems()
   const padTop = items[0]?.start ?? 0
