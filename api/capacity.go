@@ -116,7 +116,9 @@ func mondayOf(d time.Time) time.Time {
 // later without changing the API.
 const capacityQuery = `
 WITH weeks AS (
-	SELECT generate_series($1::date, $2::date, interval '7 days')::date AS week_start
+	-- An integer series, so the planner knows the week count instead of
+	-- guessing 1000 rows for a date series.
+	SELECT $1::date + 7 * i AS week_start FROM generate_series(0, $2::int - 1) AS i
 ),
 allocated AS (
 	SELECT a.person_id,
@@ -152,8 +154,7 @@ func (s *server) loadCapacity(ctx context.Context, rng weekRange) (capacityRespo
 		weekIndex[resp.Weeks[i]] = i
 	}
 
-	lastWeek := weekStarts[len(weekStarts)-1]
-	rows, err := s.db.Query(ctx, capacityQuery, rng.from, lastWeek)
+	rows, err := s.db.Query(ctx, capacityQuery, rng.from, len(weekStarts))
 	if err != nil {
 		return capacityResponse{}, err
 	}

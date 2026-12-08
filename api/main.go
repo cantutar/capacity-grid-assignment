@@ -23,13 +23,21 @@ func main() {
 		dsn = "postgres://capacity:capacity@localhost:5432/capacity?sslmode=disable"
 	}
 
-	db, err := pgxpool.New(ctx, dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		log.Fatalf("parse DATABASE_URL: %v", err)
+	}
+	// JIT compiling the capacity query cost about 200 ms per request, more
+	// than the query itself. It pays off for long analytic queries, not for
+	// an API answering in milliseconds.
+	cfg.ConnConfig.RuntimeParams["jit"] = "off"
+	db, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		log.Fatalf("connect: %v", err)
 	}
 	defer db.Close()
 
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		if err = db.Ping(ctx); err == nil {
 			break
 		}

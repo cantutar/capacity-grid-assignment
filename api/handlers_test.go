@@ -54,11 +54,11 @@ func TestValidateWeeklyHours(t *testing.T) {
 		want  string
 	}{
 		{name: "missing", hours: nil, want: "weeklyHours is required"},
-		{name: "zero is allowed", hours: ptr(0), want: ""},
-		{name: "fractional", hours: ptr(37.5), want: ""},
-		{name: "a full week is allowed", hours: ptr(168), want: ""},
-		{name: "just below zero", hours: ptr(-0.01), want: "weeklyHours must not be negative"},
-		{name: "just above a week", hours: ptr(168.01), want: "weeklyHours must not exceed 168"},
+		{name: "zero is allowed", hours: new(0.0), want: ""},
+		{name: "fractional", hours: new(37.5), want: ""},
+		{name: "a full week is allowed", hours: new(168.0), want: ""},
+		{name: "just below zero", hours: new(-0.01), want: "weeklyHours must not be negative"},
+		{name: "just above a week", hours: new(168.01), want: "weeklyHours must not exceed 168"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -113,5 +113,3 @@ func assertJSONError(t *testing.T, rec *httptest.ResponseRecorder, wantStatus in
 		t.Errorf("error = %q, want %q", body.Error, wantMsg)
 	}
 }
-
-func ptr(f float64) *float64 { return &f }
