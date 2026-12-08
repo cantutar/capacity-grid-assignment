@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, memo, useDeferredValue, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   flexRender,
   getCoreRowModel,
@@ -9,6 +9,7 @@ import {
   type ColumnDef,
   type ColumnFiltersState,
   type FilterFn,
+  type Row,
   type SortingState,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -124,7 +125,8 @@ const statusDot: Record<Exclude<StatusFilter, 'all'>, string> = {
 
 // Rows are virtualized: production rosters run to thousands of people, and a
 // full two-year range is over 100 columns, so only the visible rows render.
-const ROW_HEIGHT = 41
+// Rows have a fixed height, so the virtualizer never measures them.
+const ROW_HEIGHT = 45
 
 type StatusFilter = 'all' | 'over' | 'full' | 'unallocated'
 
@@ -176,6 +178,9 @@ function weekColumns(weeks: string[]): ColumnDef<PersonCapacity>[] {
 function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [search, setSearch] = useState('')
+  // The input updates on every keystroke; filtering thousands of rows follows
+  // at lower priority, without the fixed delay a debounce would add.
+  const deferredSearch = useDeferredValue(search)
   const [status, setStatus] = useState<StatusFilter>('all')
   const [hours, setHours] = useState<number | null>(null)
 
@@ -187,11 +192,11 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   // makes it recompute the filtered rows on each render.
   const columnFilters = useMemo<ColumnFiltersState>(
     () => [
-      ...(search ? [{ id: 'name', value: search }] : []),
+      ...(deferredSearch ? [{ id: 'name', value: deferredSearch }] : []),
       ...(status !== 'all' ? [{ id: 'status', value: status }] : []),
       ...(hours !== null ? [{ id: 'weeklyHours', value: hours }] : []),
     ],
-    [search, status, hours],
+    [deferredSearch, status, hours],
   )
   const filtered = columnFilters.length > 0
   const resetFilters = () => {
@@ -237,7 +242,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
     count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 12,
+    overscan: 8,
   })
   const items = virtualizer.getVirtualItems()
   const padTop = items[0]?.start ?? 0
@@ -324,22 +329,9 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
         </TableHeader>
         <TableBody>
           {padTop > 0 && <tr style={{ height: padTop }} />}
-          {items.map((item) => {
-            const row = rows[item.index]
-            return (
-              <TableRow key={row.id} data-index={item.index} ref={virtualizer.measureElement} className="border-0">
-                {row.getVisibleCells().map((cell) =>
-                  cell.column.id === 'name' ? (
-                    <TableHead key={cell.id} scope="row" className="sticky left-0 z-10 border-b bg-background px-3 font-normal">
-                      {row.original.name}
-                    </TableHead>
-                  ) : (
-                    <Fragment key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Fragment>
-                  ),
-                )}
-              </TableRow>
-            )
-          })}
+          {items.map((item) => (
+            <GridRow key={rows[item.index].id} row={rows[item.index]} index={item.index} />
+          ))}
           {padBottom > 0 && <tr style={{ height: padBottom }} />}
         </TableBody>
       </table>
@@ -347,6 +339,25 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
     </div>
   )
 }
+
+// Memoized so scrolling, which re-renders the table with a new window of
+// rows, only renders rows that just came into view. TanStack keeps Row
+// objects stable until the data, sorting or filters change.
+const GridRow = memo(function GridRow({ row, index }: { row: Row<PersonCapacity>; index: number }) {
+  return (
+    <TableRow data-index={index} style={{ height: ROW_HEIGHT }} className="border-0">
+      {row.getVisibleCells().map((cell) =>
+        cell.column.id === 'name' ? (
+          <TableHead key={cell.id} scope="row" className="sticky left-0 z-10 border-b bg-background px-3 font-normal">
+            {row.original.name}
+          </TableHead>
+        ) : (
+          <Fragment key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Fragment>
+        ),
+      )}
+    </TableRow>
+  )
+})
 
 function isWeek(columnId: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(columnId)
