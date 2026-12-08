@@ -11,10 +11,12 @@ and why?
 - **Do weekends count?** Monday to Friday only. On the hand-made rows that gives round numbers (Ana 40/40 in the week of 2025-12-29, 56/40 if weekends counted), and about 46k assignments end on a Saturday or Sunday, which reads like "until the end of the week". No holiday data, so 1 January counts as a working day.
 - **What is a week?** ISO, Monday to Sunday. The API widens from/to to whole weeks and returns the range it used, so the client never guesses.
 - **Capacity history.** weekly_hours has none, so one edit changes every week, past ones included. Capacity is still returned per week, so time off or holidays can vary it later without an API change.
-- **After a save.** No optimistic update and no hand-patching of the cache: the save invalidates every cached range and the visible one refetches (~0.16 s for 4 weeks). Patching would copy the server's capacity rule into the client. The editor stays in "Saving" until fresh numbers arrive.
+- **After a save.** No optimistic update and no hand-patching of the cache: the save invalidates every cached range and the visible one refetches (about 20 ms for 8 weeks). Patching would copy the server's capacity rule into the client. The editor stays in "Saving" until fresh numbers arrive.
 - **Failed save.** The typed value stays, the server's message shows inline with Retry and Cancel, and the grid keeps the last saved numbers.
 - **"Their team".** The schema has no teams, so everyone is shown.
 - **Scale.** Allocation is summed in SQL per person per week (overlap join plus a weekday count), with no per-day expansion. Requests are capped at about two years (106 weeks).
+- **Filters live in the client.** Name, weekly hours and load status ("over", "90% or more", "nothing allocated" in the loaded weeks) filter the 500 loaded rows with TanStack Table. Fine at this size; with thousands of people they belong in the API next to paging.
+- **Date range.** The picker selects whole weeks (first click, then last), because the API answers in weeks anyway.
 
 ## What did you notice that looked wrong?
 
@@ -24,7 +26,9 @@ it, we want to know you saw it.
 - The seed splits each allocation into 15 rows (14 at x, one at 2x). They are summed as they are, never deduplicated.
 - Eli Nakamura has 0 weekly hours and 20h allocated: shown as over, no divide by zero.
 - Names sort by the database collation, so "Fatima Öztürk" comes after "Fatima Yilmaz". Left as is.
-- The full seed range (83 weeks x 500 people) was slow to render as a plain table (~3.8 s), so the grid now virtualizes rows.
+- The full seed range (83 weeks x 500 people) was slow to render as a plain table (~3.8 s), so the grid now virtualizes rows. Scrolling still stuttered (37 ms per frame); memoized rows and a fixed row height brought it to about 9 ms.
+- Every request took about 0.33 s, even for one week. EXPLAIN ANALYZE: Postgres JIT-compiled the query for about 200 ms because the planner guessed 1000 rows for the week series. The series now carries the real week count and the API turns JIT off for its connections: 8 weeks went from 340 ms to 19 ms, two years from 330 ms to 182 ms.
+- govulncheck flagged GO-2026-6629 in golang.org/x/text (reachable through pgx). Bumped to the fixed version.
 - Every cell was cross-checked against a separate day-by-day query: 41,500 cells, 0 mismatches.
 - On Windows, the Vite dev server inside the web container misses file changes from the bind mount, so hot reload silently serves stale code until the container restarts. I ran the dev server on the host (`npm ci && npm run dev` in web/, API still in Compose) instead of changing the fixed run setup.
 
@@ -33,11 +37,12 @@ it, we want to know you saw it.
 One concrete example. Every real session has one.
 
 - Its first grid used keepPreviousData to keep the old range on screen while the next one loads, but only showed an error when there was no data at all. A failed load after navigating would have silently left the previous weeks on screen under the new dates. Fixed: the error now shows above the old grid and says it is the last range that loaded.
+- Its first filters rebuilt the TanStack filter state on every render, which froze the grid on a filter click. It also reported the double scrollbar as fixed when it wasn't; checking in the browser showed screen-reader-only labels escaping the scroll box.
 
 ## What would you do differently with a week?
 
 - Page people in the API (the grid virtualizes rows, but the payload still holds everyone)
 - A team filter
-- An index on assignments (person_id, start_date, end_date), or a weekly rollup table
+- Make long ranges cheaper: expand each overlapping assignment into its own weeks instead of joining every week against every earlier assignment, or keep a weekly rollup table
 - Capacity history (dated weekly_hours), plus time off and holidays
 - A drill-down showing which assignments make up a cell
