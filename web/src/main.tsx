@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ApiError } from './api'
 import { App } from './App'
+import { applyTheme, initialTheme } from './theme'
 import './styles.css'
+
+applyTheme(initialTheme())
 
 const queryClient = new QueryClient({
   defaultOptions: {

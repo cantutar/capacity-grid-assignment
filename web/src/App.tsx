@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { CapacityGrid } from './CapacityGrid'
 import { WeekRangePicker, type WeekRange } from './WeekRangePicker'
 import { addDays, mondayOf, today } from './weeks'
+import { applyTheme, initialTheme, type Theme } from './theme'
 import { Button } from '@/components/ui/button'
 
 // Opens on the weeks the hand-made seed rows cover.
@@ -16,12 +17,19 @@ function weeksFrom(monday: string, weeks: number): WeekRange {
 
 export function App() {
   const [range, setRange] = useState<WeekRange>(weeksFrom(INITIAL_FROM, INITIAL_WEEKS))
+  const [theme, setTheme] = useState<Theme>(initialTheme)
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+    setTheme(next)
+  }
 
   const shift = (weeks: number) => setRange((r) => ({ from: addDays(r.from, weeks * 7), to: addDays(r.to, weeks * 7) }))
   const weekCount = Math.round((Date.parse(range.to) - Date.parse(range.from) + DAY_MS) / (7 * DAY_MS))
 
   return (
-    <main className="flex h-dvh flex-col gap-4 overflow-hidden p-6">
+    <main className="flex min-h-dvh flex-col gap-4 p-4 sm:p-6 lg:h-dvh lg:overflow-hidden">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">Team capacity</h1>
@@ -45,6 +53,14 @@ export function App() {
               <ChevronRightIcon />
             </Button>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </Button>
         </div>
       </header>
 

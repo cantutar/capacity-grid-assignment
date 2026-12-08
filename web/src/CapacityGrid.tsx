@@ -255,7 +255,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-64">
+        <div className="relative w-full sm:w-64">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -308,7 +308,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
       </div>
       <div
         ref={scrollRef}
-        className={cn('relative min-h-0 flex-1 overflow-auto rounded-lg border transition-opacity', dimmed && 'opacity-60')}
+        className={cn('relative h-[70dvh] overflow-auto rounded-lg border transition-opacity lg:h-auto lg:min-h-0 lg:flex-1', dimmed && 'opacity-60')}
       >
       <table className="w-full min-w-max border-separate border-spacing-0 text-sm tabular-nums">
         <TableHeader>

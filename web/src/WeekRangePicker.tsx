@@ -14,6 +14,8 @@ export type WeekRange = { from: string; to: string }
 export function WeekRangePicker({ value, onChange }: { value: WeekRange; onChange: (r: WeekRange) => void }) {
   const [open, setOpen] = useState(false)
   const [anchor, setAnchor] = useState<string | null>(null)
+  // Two months side by side do not fit a phone screen.
+  const months = window.matchMedia?.('(min-width: 640px)').matches ? 2 : 1
 
   const pick = (day: Date) => {
     const monday = mondayOf(fromLocalDate(day))
@@ -43,7 +45,7 @@ export function WeekRangePicker({ value, onChange }: { value: WeekRange; onChang
       <PopoverContent className="w-auto p-0" align="end">
         <Calendar
           mode="range"
-          numberOfMonths={2}
+          numberOfMonths={months}
           weekStartsOn={1}
           defaultMonth={toLocalDate(value.from)}
           selected={{ from: toLocalDate(value.from), to: toLocalDate(value.to) }}
