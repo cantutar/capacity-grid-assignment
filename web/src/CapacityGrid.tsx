@@ -292,7 +292,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
       </div>
       <div
         ref={scrollRef}
-        className={cn('min-h-0 flex-1 overflow-auto rounded-lg border transition-opacity', dimmed && 'opacity-60')}
+        className={cn('relative min-h-0 flex-1 overflow-auto rounded-lg border transition-opacity', dimmed && 'opacity-60')}
       >
       <table className="w-full min-w-max border-separate border-spacing-0 text-sm tabular-nums">
         <TableHeader>
