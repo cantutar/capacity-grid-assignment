@@ -87,3 +87,9 @@ left unfinished. Append as you go; a line or two per entry is right.
 - Weekly hours filter moved from a toggle group to a shadcn Select: the options come from the data and their number varies, which a row of toggles handles poorly. The CLI again generated select.tsx with `import { cn } from "cn"`; fixed to "@/lib/utils".
 - Columns jumped sideways while scrolling: with automatic table layout, widths followed whichever rows the virtualizer had rendered (long names, bold over-allocated cells). The table now uses fixed layout with explicit widths from the TanStack column sizes; long names truncate with a title. Measured across 14 scroll positions: one set of widths.
 - Phones (checked with a 390px mobile emulation): the fixed widths put a 220px sticky name column on a 390px screen, and the status filter row widened the page to 442px. The name column is 136px below 640px (useMediaQuery on useSyncExternalStore, so rotating re-renders; the picker uses it too), the filter row scrolls inside itself, and the hours editor uses an icon Cancel and a truncated error so it fits its column at any width.
+
+## Superseded notes
+
+- shadcn components/ui is no longer excluded from ESLint; only react-refresh/only-export-components is off there, since the CLI exports variant helpers next to components.
+- golangci-lint v2 now runs with the local Go 1.26 toolchain (`go run .../golangci-lint/v2/cmd/golangci-lint@latest run`): 0 issues.
+- The refetch after a save is now about 20 ms for 8 weeks (was ~0.16 s for 4 weeks), after the JIT fix.
