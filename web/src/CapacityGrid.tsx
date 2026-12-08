@@ -26,6 +26,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMediaQuery } from './useMediaQuery'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -213,9 +214,10 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   }
   const scrollRef = useRef<HTMLDivElement>(null)
 
+  const wide = useMediaQuery('(min-width: 640px)')
   const columns = useMemo<ColumnDef<PersonCapacity>[]>(
     () => [
-      { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString', size: 220 },
+      { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString', size: wide ? 220 : 136 },
       { id: 'status', accessorFn: rangeStatus, filterFn: matchesStatus, enableSorting: false },
       {
         id: 'weeklyHours',
@@ -224,14 +226,14 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
         filterFn: 'equals',
         size: 230,
         cell: ({ row }) => (
-          <TableCell className={bodyCell}>
+          <TableCell className={cn(bodyCell, 'overflow-hidden')}>
             <WeeklyHoursEditor person={row.original} />
           </TableCell>
         ),
       },
       ...weekColumns(data.weeks),
     ],
-    [data.weeks],
+    [data.weeks, wide],
   )
 
   const table = useReactTable({
@@ -274,21 +276,24 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
             className="pl-8"
           />
         </div>
-        <ToggleGroup
-          variant="outline"
-          size="sm"
-          spacing={0}
-          aria-label="Filter by load in the selected weeks"
-          value={[status]}
-          onValueChange={(v) => setStatus((v[0] as StatusFilter | undefined) ?? 'all')}
-        >
-          {statusFilters.map((f) => (
-            <ToggleGroupItem key={f.value} value={f.value}>
-              {f.value !== 'all' && <span aria-hidden className={cn('size-2 rounded-full', statusDot[f.value])} />}
-              {f.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        {/* Scrolls sideways on phones instead of widening the page. */}
+        <div className="max-w-full overflow-x-auto">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={0}
+            aria-label="Filter by load in the selected weeks"
+            value={[status]}
+            onValueChange={(v) => setStatus((v[0] as StatusFilter | undefined) ?? 'all')}
+          >
+            {statusFilters.map((f) => (
+              <ToggleGroupItem key={f.value} value={f.value}>
+                {f.value !== 'all' && <span aria-hidden className={cn('size-2 rounded-full', statusDot[f.value])} />}
+                {f.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
         <Select
           items={hourItems}
           value={hours === null ? 'all' : String(hours)}
@@ -468,11 +473,12 @@ function WeeklyHoursEditor({ person }: { person: PersonCapacity }) {
         {mutation.isPending && <Spinner data-icon="inline-start" />}
         {mutation.isPending ? 'Saving' : mutation.isError ? 'Retry' : 'Save'}
       </Button>
-      <Button type="button" size="sm" variant="outline" onClick={cancel} disabled={mutation.isPending}>
-        Cancel
+      <Button type="button" size="icon-sm" variant="outline" onClick={cancel} disabled={mutation.isPending} aria-label="Cancel">
+        <XIcon />
       </Button>
+      {/* Truncated to keep the row height fixed; the full message is in the title. */}
       {mutation.isError && (
-        <span className="text-xs text-destructive" role="alert">
+        <span className="min-w-0 truncate text-xs text-destructive" role="alert" title={mutation.error.message}>
           Not saved: {mutation.error.message}
         </span>
       )}

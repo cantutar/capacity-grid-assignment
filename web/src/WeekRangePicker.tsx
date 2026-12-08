@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMediaQuery } from './useMediaQuery'
 import { CalendarIcon } from 'lucide-react'
 import { addDays, formatDay, fromLocalDate, mondayOf, toLocalDate } from './weeks'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ export function WeekRangePicker({ value, onChange }: { value: WeekRange; onChang
   const [open, setOpen] = useState(false)
   const [anchor, setAnchor] = useState<string | null>(null)
   // Two months side by side do not fit a phone screen.
-  const months = window.matchMedia?.('(min-width: 640px)').matches ? 2 : 1
+  const months = useMediaQuery('(min-width: 640px)') ? 2 : 1
 
   const pick = (day: Date) => {
     const monday = mondayOf(fromLocalDate(day))
