@@ -2,6 +2,7 @@ import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } f
 import {
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getSortedRowModel,
   useReactTable,
   type Column,
@@ -9,13 +10,14 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertCircleIcon, ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from 'lucide-react'
+import { AlertCircleIcon, ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon } from 'lucide-react'
 import type { CapacityResponse, PersonCapacity } from './api'
 import { useCapacity, useUpdateWeeklyHours } from './useCapacity'
-import { loadLevel, loadStyles, utilization } from './load'
+import { isOverAllocated, loadLevel, loadStyles, utilization, type Load } from './load'
 import { formatWeek } from './weeks'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -56,12 +58,66 @@ export function CapacityGrid({ from, to }: Props) {
   if (data.people.length === 0) return <p className="text-sm text-muted-foreground">No people to show.</p>
 
   return (
-    <div aria-busy={isFetching}>
+    <div className="flex min-h-0 flex-1 flex-col gap-4" aria-busy={isFetching}>
       {errorAlert}
+      <Summary data={data} />
       <CapacityTable data={data} dimmed={isFetching} />
     </div>
   )
 }
+
+// Totals for the loaded range, so a manager sees the size of the problem
+// before scanning rows. Derived from the same numbers the grid shows.
+function Summary({ data }: { data: CapacityResponse }) {
+  const totals = useMemo(() => {
+    let allocated = 0
+    let capacity = 0
+    let overWeeks = 0
+    let overPeople = 0
+    for (const p of data.people) {
+      let over = false
+      p.allocated.forEach((a, i) => {
+        allocated += a
+        capacity += p.capacity[i]
+        if (isOverAllocated(a, p.capacity[i])) {
+          overWeeks++
+          over = true
+        }
+      })
+      if (over) overPeople++
+    }
+    return { allocated, capacity, overWeeks, overPeople, ratio: utilization(allocated, capacity) }
+  }, [data])
+
+  const stats = [
+    { label: 'People', value: data.people.length.toLocaleString() },
+    { label: 'Over capacity in at least one week', value: totals.overPeople.toLocaleString(), alert: totals.overPeople > 0 },
+    { label: 'Over-allocated person-weeks', value: totals.overWeeks.toLocaleString(), alert: totals.overWeeks > 0 },
+    {
+      label: `Team utilization (${Math.round(totals.allocated).toLocaleString()}h of ${Math.round(totals.capacity).toLocaleString()}h)`,
+      value: totals.ratio === null ? 'n/a' : `${Math.round(totals.ratio * 100)}%`,
+    },
+  ]
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {stats.map((s) => (
+        <Card key={s.label}>
+          <CardHeader>
+            <CardDescription>{s.label}</CardDescription>
+            <CardTitle className={cn('text-2xl tabular-nums', s.alert && 'text-destructive')}>{s.value}</CardTitle>
+          </CardHeader>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+const legend: { level: Load; label: string }[] = [
+  { level: 'over', label: 'Over capacity' },
+  { level: 'full', label: '90% or more' },
+  { level: 'ok', label: 'Under 90%' },
+  { level: 'empty', label: 'Nothing allocated' },
+]
 
 // Rows are virtualized: production rosters run to thousands of people, and a
 // full two-year range is over 100 columns, so only the visible rows render.
@@ -84,11 +140,12 @@ function weekColumns(weeks: string[]): ColumnDef<PersonCapacity>[] {
 // and first column inside this scroll area. Its parts are the shadcn ones.
 function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boolean }) {
   const [sorting, setSorting] = useState<SortingState>([])
+  const [search, setSearch] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const columns = useMemo<ColumnDef<PersonCapacity>[]>(
     () => [
-      { id: 'name', accessorKey: 'name', header: 'Person' },
+      { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString' },
       {
         id: 'weeklyHours',
         accessorKey: 'weeklyHours',
@@ -107,10 +164,11 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   const table = useReactTable({
     data: data.people,
     columns,
-    state: { sorting },
+    state: { sorting, columnFilters: search ? [{ id: 'name', value: search }] : [] },
     onSortingChange: setSorting,
     getRowId: (p) => String(p.id),
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
   })
 
@@ -126,11 +184,37 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
   const padBottom = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0)
 
   return (
-    <div
-      ref={scrollRef}
-      className={cn('max-h-[72vh] w-fit max-w-full overflow-auto rounded-lg border transition-opacity', dimmed && 'opacity-60')}
-    >
-      <table className="w-max border-separate border-spacing-0 text-sm tabular-nums">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-72">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Search people"
+            aria-label="Search people by name"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <span>
+            {rows.length.toLocaleString()} of {data.people.length.toLocaleString()} people
+          </span>
+          <ul className="flex flex-wrap gap-1.5">
+            {legend.map(({ level, label }) => (
+              <li key={level} className={cn('rounded-md border px-2 py-0.5 text-foreground', loadStyles[level])}>
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div
+        ref={scrollRef}
+        className={cn('min-h-0 flex-1 overflow-auto rounded-lg border transition-opacity', dimmed && 'opacity-60')}
+      >
+      <table className="w-full min-w-max border-separate border-spacing-0 text-sm tabular-nums">
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} className="hover:bg-transparent">
@@ -172,6 +256,7 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
           {padBottom > 0 && <tr style={{ height: padBottom }} />}
         </TableBody>
       </table>
+      </div>
     </div>
   )
 }
