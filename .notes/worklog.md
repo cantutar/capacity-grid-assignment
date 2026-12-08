@@ -49,3 +49,12 @@ left unfinished. Append as you go; a line or two per entry is right.
 - Moved the UI to shadcn (Base UI primitives, nova style) with Tailwind v4. The grid itself stays a plain table styled with Tailwind: the shadcn Table wraps the table in its own overflow container, which breaks the sticky header and first column.
 - An independent review pass (fresh agent, no access to my reasoning) re-derived the numbers with its own per-day query: 0 mismatches. It found input-handling gaps, now fixed: ids over int4 gave 500 (now 400), trailing JSON after the body was accepted and body size was unbounded (now rejected, 1 KiB cap), years like 9999 produced a "to" in year 10000 (dates now limited to 1900 to 2200), and a client cancelling a capacity request (navigating away) was logged as an error with a 500 (now ignored).
 - Left from that review: no server timeouts (http.ListenAndServe as the scaffold had it), and ids like "+5" or "005" parse as 5. Both harmless here; the first matters before production.
+
+## Lint, TanStack Table, virtualization
+
+- ESLint (typescript-eslint type-checked, react-hooks, react-refresh) added: `docker compose exec web npm run lint`. It found a floating promise in an onClick and non-component exports breaking fast refresh; load rules moved to load.ts with their own tests. shadcn's generated components/ui is excluded, since it is updated through the CLI.
+- Grid moved to TanStack Table v8 with shadcn table parts, rows virtualized with TanStack Virtual. v9 of TanStack Table is out but its API is new to me, so I pinned v8 rather than guess. Full seed range now renders in ~1.3 s instead of ~3.8 s, with ~27 rows in the DOM; scrolled to row 500 and back to check.
+- Sorting on every column. Week columns sort by hours over capacity (allocated minus capacity), so descending puts the most over-committed people first.
+- One react-hooks warning stays: useReactTable is flagged as incompatible with React Compiler memoization. The project does not use the compiler, so it has no effect here.
+- On Windows, Vite inside the container misses file changes from the bind mount; restarting the web container picks them up. Not an issue on macOS or Linux, and polling would mean touching the run setup, so I left it.
+- golangci-lint: the v2.6 image is built with Go 1.25 and refuses a go 1.26 module. go vet and gofmt are clean.
