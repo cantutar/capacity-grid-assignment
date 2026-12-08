@@ -19,3 +19,21 @@ left unfinished. Append as you go; a line or two per entry is right.
 - Integration test checks the hand-made rows (Sunday end, Fri to Mon across a weekend, overlaps, zero capacity) against the real query. Run it with:
   docker run --rm --network capacity-grid-assignment_default -v "$PWD/api:/src" -w /src -e TEST_DATABASE_URL=postgres://capacity:capacity@db:5432/capacity?sslmode=disable golang:1.26-alpine go test ./...
 - My own slip, caught: an early awk check over the seed printed "end<start" over a count of end > start. No reversed ranges exist; the label was wrong.
+
+## Frontend
+
+- Added TanStack Query (installed with npm inside the web container, since compose runs npm). Query key is ['capacity', from, to].
+- After a save: no optimistic update and no hand-patching of the cache. The mutation invalidates every cached capacity range and the visible one refetches. Reason: weekly_hours has no history, so one edit changes capacity in every week of every range, and patching the cache would copy the server's capacity rule into the client. Cost is one extra request (about 1/10 s for 4 weeks). The editor stays in "Saving..." until the refetch lands, so the manager never sees half-updated numbers.
+- Failed save: the editor stays open with the typed value, shows the server's message inline, and offers Retry or Cancel. The grid keeps the last saved numbers. Verified by stopping the api container mid-session: 502, Retry after restart saved and refreshed the row.
+- Navigation keeps the previous range on screen (keepPreviousData, dimmed) instead of blanking. A failed range load shows an error banner above the old grid, not a silently stale grid.
+- Date math is on YYYY-MM-DD strings through UTC accessors; Vitest runs it with TZ=America/Los_Angeles to catch the classic off-by-one-day bug.
+- Over-allocation is allocated > capacity (40/40 is full, not over). Zero capacity with any allocation is over and never divides by zero. Amber at 90% or more.
+- 4xx queries are not retried (a bad range will not fix itself); others retry twice.
+- Not done: row virtualization or paging for thousands of people, search/filter, a per-week drill-down of which assignments make up a cell.
+
+## Verification
+
+- Cross-checked the API against an independent per-day query (generate_series over each assignment's days, weekdays only, grouped by ISO week) for the full seed range: 41,500 cells, 0 mismatches.
+- Full range: 1,626 over-allocated cells across 56 of 83 weeks, max 45h (Dee Okafor, week 2026-01-05, capacity 40). Every person has some allocation in the range.
+- Name sort uses the database collation: "Fatima Öztürk" sorts after "Fatima Yilmaz". Left as is; a locale-aware sort belongs with a team or locale setting.
+- Seed assignment dates run 2025-06-02 to 2027-01-03, so "This week" (December 2026) still shows data.

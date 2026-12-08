@@ -49,6 +49,7 @@ async function errorMessage(res: Response): Promise<string> {
   } catch {
     // Not JSON (for example a proxy error page): fall through to the status text.
   }
+  if (res.status >= 500) return `The server is unavailable right now (${res.status}). Please try again.`
   return `Request failed (${res.status} ${res.statusText})`
 }
 
