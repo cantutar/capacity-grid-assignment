@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, isOverAllocated, mondayOf, utilization } from './weeks'
+import { isOverAllocated, loadLevel, utilization } from './load'
+import { addDays, mondayOf } from './weeks'
 
 describe('week math on date strings', () => {
   it.each([
@@ -30,5 +31,17 @@ describe('over-allocation', () => {
     expect(isOverAllocated(0, 0)).toBe(false)
     expect(utilization(20, 0)).toBeNull()
     expect(utilization(30, 40)).toBe(0.75)
+  })
+
+  it.each([
+    [45, 40, 'over'],
+    [20, 0, 'over'],
+    [40, 40, 'full'],
+    [36, 40, 'full'],
+    [35, 40, 'ok'],
+    [0, 40, 'empty'],
+    [0, 0, 'empty'],
+  ] as const)('loadLevel(%d, %d) is %s', (allocated, capacity, level) => {
+    expect(loadLevel(allocated, capacity)).toBe(level)
   })
 })

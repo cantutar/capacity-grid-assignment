@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { AlertCircleIcon } from 'lucide-react'
 import type { PersonCapacity } from './api'
 import { useCapacity, useUpdateWeeklyHours } from './useCapacity'
-import { formatWeek, isOverAllocated, utilization } from './weeks'
+import { loadLevel, loadStyles, utilization } from './load'
+import { formatWeek } from './weeks'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -37,7 +38,7 @@ export function CapacityGrid({ from, to }: Props) {
         {data && ' The grid below shows the last range that loaded.'}
       </AlertDescription>
       <AlertAction>
-        <Button size="sm" variant="outline" onClick={() => refetch()}>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>
           Try again
         </Button>
       </AlertAction>
@@ -94,22 +95,6 @@ function PersonRow({ person, weeks }: { person: PersonCapacity; weeks: string[] 
       ))}
     </tr>
   )
-}
-
-export type Load = 'over' | 'full' | 'ok' | 'empty'
-
-export function loadLevel(allocated: number, capacity: number): Load {
-  if (isOverAllocated(allocated, capacity)) return 'over'
-  if (allocated === 0) return 'empty'
-  const ratio = utilization(allocated, capacity)
-  return ratio !== null && ratio >= 0.9 ? 'full' : 'ok'
-}
-
-export const loadStyles: Record<Load, string> = {
-  over: 'bg-destructive/15 font-semibold text-destructive',
-  full: 'bg-amber-500/15',
-  ok: '',
-  empty: 'text-muted-foreground/60',
 }
 
 function WeekCell({ allocated, capacity }: { allocated: number; capacity: number }) {

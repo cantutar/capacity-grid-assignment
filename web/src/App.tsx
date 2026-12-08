@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { CapacityGrid, loadStyles, type Load } from './CapacityGrid'
+import { CapacityGrid } from './CapacityGrid'
+import { loadStyles, type Load } from './load'
 import { addDays, mondayOf, today } from './weeks'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'

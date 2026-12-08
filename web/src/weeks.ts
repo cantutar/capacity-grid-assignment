@@ -29,14 +29,3 @@ export function today(): string {
 export function formatWeek(monday: string): string {
   return parse(monday).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
-
-// Over means strictly more allocated than available: 40 of 40 is full, not over.
-// Zero capacity with any allocation is over.
-export function isOverAllocated(allocated: number, capacity: number): boolean {
-  return allocated > capacity
-}
-
-// Returns null when there is no capacity to divide by.
-export function utilization(allocated: number, capacity: number): number | null {
-  return capacity > 0 ? allocated / capacity : null
-}
