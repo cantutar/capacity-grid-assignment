@@ -37,3 +37,9 @@ left unfinished. Append as you go; a line or two per entry is right.
 - Full range: 1,626 over-allocated cells across 56 of 83 weeks, max 45h (Dee Okafor, week 2026-01-05, capacity 40). Every person has some allocation in the range.
 - Name sort uses the database collation: "Fatima Öztürk" sorts after "Fatima Yilmaz". Left as is; a locale-aware sort belongs with a team or locale setting.
 - Seed assignment dates run 2025-06-02 to 2027-01-03, so "This week" (December 2026) still shows data.
+
+## Corrections and later checks
+
+- Correction to the Frontend notes: the refetch after a save measured ~0.16 s for 4 weeks through the dev proxy (I had written 1/10 s before timing it). The TZ check is a manual run, not part of `npm test`: `docker compose exec -e TZ=America/Los_Angeles web npm test`.
+- package-lock.json had lost its `libc` fields after an `npm i` on the Windows host, which Alpine needs to pick the right native optional packages. Restored the original lock and reinstalled inside the web container.
+- Full seed range in the grid (83 weeks x 500 people, 41,500 cells) renders in ~3.8 s, no errors. Fine for the seed, too slow for thousands of people: row virtualization and paging people on the API are the first things to add.
