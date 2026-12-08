@@ -58,3 +58,9 @@ left unfinished. Append as you go; a line or two per entry is right.
 - One react-hooks warning stays: useReactTable is flagged as incompatible with React Compiler memoization. The project does not use the compiler, so it has no effect here.
 - On Windows, Vite inside the container misses file changes from the bind mount; restarting the web container picks them up. Not an issue on macOS or Linux, and polling would mean touching the run setup, so I left it.
 - golangci-lint: the v2.6 image is built with Go 1.25 and refuses a go 1.26 module. go vet and gofmt are clean.
+
+## More tests (second agent pass)
+
+- A separate agent added tests only, no production changes: PATCH and GET 400 paths with httptest (nil db, they return before the DB), the per-day oracle compared on five ranges (full seed, mid-week, single week, before and after the data), a PATCH that changes a past week's capacity and restores itself, and hook tests showing a save invalidates every cached range, stays pending until the refetch lands, and a failed save touches nothing. Go 18 to 64 test runs, web 14 to 25. It found no logic errors.
+- Its notes I kept as known: JSON keys match case-insensitively in Go (`{"WEEKLYHOURS": 5}` is accepted), and Vitest globals are off, so component tests must call cleanup() themselves.
+- npm audit reports vite 8.2.2 (pinned by the scaffold) and a few transitive packages. Left as is: the vite fix is outside the pinned version, and audit fixes from the Windows host rewrite the lock file.
