@@ -169,6 +169,7 @@ function weekColumns(weeks: string[]): ColumnDef<PersonCapacity>[] {
     header: formatWeek(week),
     accessorFn: (p) => p.allocated[i] - p.capacity[i],
     sortDescFirst: true,
+    size: 110,
     cell: ({ row }) => <WeekCell allocated={row.original.allocated[i]} capacity={row.original.capacity[i]} />,
   }))
 }
@@ -214,13 +215,14 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
 
   const columns = useMemo<ColumnDef<PersonCapacity>[]>(
     () => [
-      { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString' },
+      { id: 'name', accessorKey: 'name', header: 'Person', filterFn: 'includesString', size: 220 },
       { id: 'status', accessorFn: rangeStatus, filterFn: matchesStatus, enableSorting: false },
       {
         id: 'weeklyHours',
         accessorKey: 'weeklyHours',
         header: 'Weekly hours',
         filterFn: 'equals',
+        size: 230,
         cell: ({ row }) => (
           <TableCell className={bodyCell}>
             <WeeklyHoursEditor person={row.original} />
@@ -319,7 +321,18 @@ function CapacityTable({ data, dimmed }: { data: CapacityResponse; dimmed: boole
         ref={scrollRef}
         className={cn('relative h-[70dvh] overflow-auto rounded-lg border transition-opacity lg:h-auto lg:min-h-0 lg:flex-1', dimmed && 'opacity-60')}
       >
-      <table className="w-full min-w-max border-separate border-spacing-0 text-sm tabular-nums">
+      {/* Fixed layout with explicit widths: with automatic layout the columns
+          resized to whichever rows the virtualizer had rendered, so they
+          jumped while scrolling. */}
+      <table
+        className="min-w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums"
+        style={{ width: table.getTotalSize() }}
+      >
+        <colgroup>
+          {table.getVisibleLeafColumns().map((column) => (
+            <col key={column.id} style={{ width: column.getSize() }} />
+          ))}
+        </colgroup>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} className="hover:bg-transparent">
@@ -361,7 +374,7 @@ const GridRow = memo(function GridRow({ row, index }: { row: Row<PersonCapacity>
     <TableRow data-index={index} style={{ height: ROW_HEIGHT }} className="border-0">
       {row.getVisibleCells().map((cell) =>
         cell.column.id === 'name' ? (
-          <TableHead key={cell.id} scope="row" className="sticky left-0 z-10 border-b bg-background px-3 font-normal">
+          <TableHead key={cell.id} scope="row" className="sticky left-0 z-10 border-b bg-background truncate px-3 font-normal" title={row.original.name}>
             {row.original.name}
           </TableHead>
         ) : (
